@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>金龙测试数据可视化工具</title>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <style>
+        body {
+            font-family: 'Microsoft YaHei', 'Arial', sans-serif;
+            margin: 0;
+            padding: 20px;
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4e8f0 100%);
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        }
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 28px;
+            font-weight: 600;
+            position: relative;
+            padding-bottom: 15px;
+        }
+        h1:after {
+            content: "";
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 3px;
+            background: linear-gradient(90deg, #3498db, #2ecc71);
+            border-radius: 3px;
+        }
+        .upload-section {
+            margin-bottom: 30px;
+            padding: 25px;
+            border: 2px dashed #3498db;
+            border-radius: 12px;
+            text-align: center;
+            background-color: #f8f9fa;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .upload-section:hover {
+            border-color: #2980b9;
+            background-color: #f0f8ff;
+        }
+        .upload-section.dragover {
+            border-color: #2ecc71;
+            background-color: #e8f8f5;
+            transform: scale(1.02);
+        }
+        .upload-section h2 {
+            color: #2980b9;
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+        .upload-section p {
+            color: #7f8c8d;
+            margin-bottom: 20px;
+        }
+        .file-input {
+            margin: 10px 0;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            background-color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .file-input:hover {
+            border-color: #3498db;
+        }
+        .field-selection {
+            margin: 25px 0;
+            padding: 20px;
+            background-color: #f8f9fa;
+            border-radius: 12px;
+            border-left: 4px solid #3498db;
+        }
+        .field-selection h2 {
+            color: #2c3e50;
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 20px;
+        }
+        .field-selection p {
+            color: #7f8c8d;
+            margin-bottom: 15px;
+        }
+        .field-checkboxes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .field-option {
+            display: flex;
+            align-items: center;
+            padding: 10px 15px;
+            background-color: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            transition: all 0.3s ease;
+        }
+        .field-option:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+        }
+        .field-option input[type="checkbox"] {
+            margin-right: 8px;
+            cursor: pointer;
+        }
+        .field-option label {
+            margin: 0;
+            cursor: pointer;
+            font-weight: 500;
+            color: #2c3e50;
+        }
+        .chart-container {
+            margin-top: 30px;
+            height: 500px;
+            padding: 20px;
+            background-color: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+        button {
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 16px;
+            font-weight: 500;
+            margin: 15px 5px 5px 0;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 6px rgba(50, 50, 93, 0.11), 0 1px 3px rgba(0, 0, 0, 0.08);
+        }
+        button:hover {
+            background: linear-gradient(135deg, #2980b9, #21618c);
+            transform: translateY(-2px);
+            box-shadow: 0 7px 14px rgba(50, 50, 93, 0.1), 0 3px 6px rgba(0, 0, 0, 0.08);
+        }
+        button:active {
+            transform: translateY(1px);
+        }
+        #selectFileBtn {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+        }
+        #selectFileBtn:hover {
+            background: linear-gradient(135deg, #27ae60, #229954);
+        }
+        .data-info {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #e8f8f5;
+            border-radius: 8px;
+            border-left: 4px solid #2ecc71;
+            color: #27ae60;
+            display: none;
+        }
+        .error-message {
+            color: #e74c3c;
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #fdf2f2;
+            border-radius: 6px;
+            border-left: 4px solid #e74c3c;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>金龙测试数据可视化工具</h1>
+        
+        <div class="upload-section" id="uploadSection">
+            <h2>上传Excel文件</h2>
+            <p>请上传包含测试数据的Excel文件（.xlsx格式）</p>
+            <p style="margin-top: 10px; color: #7f8c8d; font-size: 14px;">支持点击上传或拖拽文件到此区域</p>
+            <input type="file" id="fileInput" class="file-input" accept=".xlsx" style="display: none;">
+            <button id="selectFileBtn" style="margin-top: 15px;">选择文件</button>
+            <div id="errorMessage" class="error-message"></div>
+        </div>
+        
+        <div id="fieldSelection" class="field-selection" style="display: none;">
+            <h2>选择要可视化的字段</h2>
+            <p>选择需要在折线图中显示的关键字段（A列为日期，B列为时间，自动包含）</p>
+            <div id="fieldCheckboxes" class="field-checkboxes"></div>
+            <button id="generateChart">生成图表</button>
+        </div>
+        
+        <div id="dataInfo" class="data-info"></div>
+        
+        <div id="chartContainer" class="chart-container" style="display: none;">
+            <canvas id="dataChart"></canvas>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const fileInput = document.getElementById('fileInput');
+            const selectFileBtn = document.getElementById('selectFileBtn');
+            const uploadSection = document.getElementById('uploadSection');
+            const fieldSelection = document.getElementById('fieldSelection');
+            const fieldCheckboxes = document.getElementById('fieldCheckboxes');
+            const generateChartBtn = document.getElementById('generateChart');
+            const chartContainer = document.getElementById('chartContainer');
+            const dataInfo = document.getElementById('dataInfo');
+            const errorMessage = document.getElementById('errorMessage');
+            
+            let excelData = null;
+            let chart = null;
+            
+            // 点击选择文件按钮触发文件选择
+            selectFileBtn.addEventListener('click', function() {
+                fileInput.click();
+            });
+            
+            // 文件上传处理
+            fileInput.addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                processFile(file);
+            });
+            
+            // 拖拽上传功能
+            uploadSection.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadSection.classList.add('dragover');
+            });
+            
+            uploadSection.addEventListener('dragleave', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadSection.classList.remove('dragover');
+            });
+            
+            uploadSection.addEventListener('drop', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadSection.classList.remove('dragover');
+                
+                const files = e.dataTransfer.files;
+                if (files.length === 0) return;
+                
+                const file = files[0];
+                // 检查文件类型
+                if (!file.name.endsWith('.xlsx')) {
+                    showError("请上传.xlsx格式的Excel文件");
+                    return;
+                }
+                
+                processFile(file);
+            });
+            
+            // 处理文件函数
+            function processFile(file) {
+                errorMessage.style.display = 'none';
+                
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const data = new Uint8Array(e.target.result);
+                        const workbook = XLSX.read(data, { type: 'array' });
+                        const firstSheetName = workbook.SheetNames[0];
+                        const worksheet = workbook.Sheets[firstSheetName];
+                        
+                        // 将工作表转换为JSON
+                        excelData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                        
+                        if (excelData.length < 2) {
+                            showError("Excel文件中没有足够的数据");
+                            return;
+                        }
+                        
+                        // 显示字段选择区域
+                        displayFieldSelection();
+                        dataInfo.style.display = 'block';
+                        dataInfo.innerHTML = `成功加载Excel文件，共 ${excelData.length - 1} 行数据`;
+                    } catch (error) {
+                        showError("解析Excel文件时出错: " + error.message);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            }
+            
+            // 显示字段选择选项
+            function displayFieldSelection() {
+                fieldCheckboxes.innerHTML = '';
+                
+                if (excelData.length < 2) return;
+                
+                // 获取表头（第一行）
+                const headers = excelData[0];
+                
+                // 从C列开始（索引2）显示字段选项
+                for (let i = 2; i < headers.length; i++) {
+                    const fieldName = headers[i] || `字段 ${i + 1}`;
+                    
+                    const fieldOption = document.createElement('div');
+                    fieldOption.className = 'field-option';
+                    
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.id = `field_${i}`;
+                    checkbox.value = i;
+                    checkbox.checked = false; // 默认不选中所有字段
+                    
+                    const label = document.createElement('label');
+                    label.htmlFor = `field_${i}`;
+                    label.textContent = fieldName;
+                    label.style.marginLeft = '5px';
+                    
+                    fieldOption.appendChild(checkbox);
+                    fieldOption.appendChild(label);
+                    fieldCheckboxes.appendChild(fieldOption);
+                }
+                
+                fieldSelection.style.display = 'block';
+            }
+            
+            // 生成图表
+            generateChartBtn.addEventListener('click', function() {
+                if (!excelData || excelData.length < 2) {
+                    showError("没有可用的数据");
+                    return;
+                }
+                
+                const selectedFields = [];
+                const checkboxes = fieldCheckboxes.querySelectorAll('input[type="checkbox"]:checked');
+                
+                checkboxes.forEach(checkbox => {
+                    selectedFields.push(parseInt(checkbox.value));
+                });
+                
+                if (selectedFields.length === 0) {
+                    showError("请至少选择一个字段");
+                    return;
+                }
+                
+                generateChart(selectedFields);
+            });
+            
+            // 生成图表函数
+            function generateChart(selectedFields) {
+                const headers = excelData[0];
+                const labels = [];
+                const datasets = [];
+                
+                // 准备日期时间标签和各字段数据
+                for (let i = 1; i < excelData.length; i++) {
+                    const row = excelData[i];
+                    if (row[0] && row[1]) {
+                        // 合并日期和时间作为标签
+                        labels.push(`${row[0]} ${row[1]}`);
+                    }
+                }
+                
+                // 为每个选中的字段创建数据集
+                selectedFields.forEach(fieldIndex => {
+                    const fieldName = headers[fieldIndex] || `字段 ${fieldIndex + 1}`;
+                    const data = [];
+                    
+                    for (let i = 1; i < excelData.length; i++) {
+                        const row = excelData[i];
+                        data.push(row[fieldIndex] || 0);
+                    }
+                    
+                    // 生成随机颜色
+                    const color = `rgba(${Math.floor(Math.random() * 255)}, ${Math.floor(Math.random() * 255)}, ${Math.floor(Math.random() * 255)}, 1)`;
+                    
+                    datasets.push({
+                        label: fieldName,
+                        data: data,
+                        borderColor: color,
+                        backgroundColor: color.replace('1)', '0.2)'),
+                        tension: 0.1,
+                        fill: false
+                    });
+                });
+                
+                // 销毁旧图表（如果存在）
+                if (chart) {
+                    chart.destroy();
+                }
+                
+                // 创建新图表
+                const ctx = document.getElementById('dataChart').getContext('2d');
+                chart = new Chart(ctx, {
+                    type: 'line',
+                    data: {
+                        labels: labels,
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            title: {
+                                display: true,
+                                text: '金龙测试数据可视化',
+                                font: {
+                                    size: 16
+                                }
+                            },
+                            legend: {
+                                position: 'top',
+                            },
+                            tooltip: {
+                                mode: 'index',
+                                intersect: false,
+                            }
+                        },
+                        scales: {
+                            x: {
+                                display: true,
+                                title: {
+                                    display: true,
+                                    text: '日期时间'
+                                }
+                            },
+                            y: {
+                                display: true,
+                                title: {
+                                    display: true,
+                                    text: '数值'
+                                }
+                            }
+                        }
+                    }
+                });
+                
+                chartContainer.style.display = 'block';
+            }
+            
+            // 显示错误信息
+            function showError(message) {
+                errorMessage.textContent = message;
+                errorMessage.style.display = 'block';
+            }
+        });
+    </script>
+</body>
+</html>
